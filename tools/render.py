@@ -41,9 +41,9 @@ def conjugated_ring_atom(m, idx):
     return False
 
 def label_ring_groups(m, all_rings=False):
-    """Groups on a benzene-type ring become text: the RING_GROUPS above, then any other simple chain (CH2OH, CH2SCH3,
-    OCH2CH2CH3; Exam II S21 Q13). all_rings=True (figures with `condensed: true`) does the same on any ring, for the
-    papers that write CH2CH3 on a cyclohexene (U21 Final Q3)."""
+    """Groups on a benzene-type ring become text: the RING_GROUPS above. Longer chains stay lines (U21 Final Q14 draws
+    propylbenzene that way). all_rings=True (figures with `condensed: true`) writes any simple chain on any ring as
+    text too: CH2OH, CH2SCH3 on benzene (Exam II S21 Q13), CH2CH3 on a cyclohexene (U21 Final Q3)."""
     used = {a.GetIdx() for a in m.GetAtoms() if a.HasProp('_displayLabel')}
     drop = []
     rw = Chem.RWMol(m)
@@ -59,7 +59,7 @@ def label_ring_groups(m, all_rings=False):
             head.SetProp('_displayLabelW', west)
             drop += grp[1:]
     for a in m.GetAtoms():
-        if not ok(a.GetIdx()):
+        if not all_rings or not ok(a.GetIdx()):
             continue
         for n in a.GetNeighbors():
             if n.GetIdx() in used or n.IsInRing() or n.GetDegree() == 1:
@@ -186,6 +186,30 @@ def label_methyls(m):
             a.SetProp('_displayLabel', _sub('CH3'))
             a.SetProp('_displayLabelW', _sub('H3C'))
 
+def radical_dots(m, d):
+    """A clear dot (two for a diradical) just outside each radical atom, pointing away from its bonds."""
+    out = ''
+    for a in m.GetAtoms():
+        n = a.GetNumRadicalElectrons()
+        if not n:
+            continue
+        p = d.GetDrawCoords(a.GetIdx())
+        nb = [d.GetDrawCoords(x.GetIdx()) for x in a.GetNeighbors()]
+        dx, dy = (0.0, -1.0)
+        if nb:
+            dx = p.x - sum(q.x for q in nb) / len(nb)
+            dy = p.y - sum(q.y for q in nb) / len(nb)
+            if abs(dx) + abs(dy) < 1e-6:  # straight chain: put the dot above
+                dx, dy = -(nb[0].y - p.y), nb[0].x - p.x
+        L = (dx * dx + dy * dy) ** 0.5
+        dx, dy = dx / L, dy / L
+        off = 13 if a.HasProp('_displayLabel') or a.GetSymbol() != 'C' else 8
+        cx, cy = p.x + dx * off, p.y + dy * off
+        for k in range(n):
+            sx = (k - (n - 1) / 2) * 7
+            out += f"<circle cx='{cx - dy * sx:.1f}' cy='{cy + dx * sx:.1f}' r='2.8' fill='currentColor'/>"
+    return out
+
 def label_tiny(m):
     """A one-carbon molecule (H2C=O, CH3Br, CH2Br2) or a two-carbon hydrocarbon (H2C=CH2) would be drawn as a bare
     line or "=O" with no carbon at all, so write its carbons out."""
@@ -270,8 +294,11 @@ def svg_for(smi, labels=True, condensed=False):
     o.addStereoAnnotation = False
     o.minFontSize = 13
     o.maxFontSize = 17
+    # RDKit's radical dot is tiny and sits off to one side, so it reads as a full stop; draw our own (below).
+    o.includeRadicals = False
     rdMolDraw2D.PrepareAndDrawMolecule(d, m, kekulize=True)
     d.FinishDrawing()
+    dots = radical_dots(m, d)
     xy = [None] * natoms
     for a in m.GetAtoms():
         if a.HasProp('orig'):
@@ -285,6 +312,13 @@ def svg_for(smi, labels=True, condensed=False):
     s = re.sub(r"class='(bond|atom)-\d+[^']*'\s*", '', s)
     s = s.replace("style='fill:none;fill-rule:evenodd;stroke:currentColor;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1'", "class='b'")
     s = s.replace("style='fill:none;stroke:currentColor;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;'", "class='h'")
+    if dots:
+        # room for a dot on an atom at the edge of the drawing
+        w, h = (float(x) for x in re.search(r"width='([\d.]+)px' height='([\d.]+)px'", s).groups())
+        M = 10
+        s = re.sub(r"width='[\d.]+px' height='[\d.]+px' viewBox='[^']*'",
+                   f"width='{w + 2 * M:.0f}px' height='{h + 2 * M:.0f}px' viewBox='{-M} {-M} {w + 2 * M:.0f} {h + 2 * M:.0f}'", s)
+        s = s.replace('</svg>', dots + '</svg>')
     s = re.sub(r'\s+', ' ', s).replace('> <', '><')
     return s.strip(), {'a': xy, 'b': bonds}
 
@@ -299,6 +333,7 @@ if __name__ == '__main__':
     tap = {q['smiles'] for q in data['questions'] if q.get('type') == 'atoms'}
     cond = set()
     collect_condensed(data['questions'], cond)
+    collect_condensed(data['extra'], cond)
     for s in sorted(acc):
         svg, c = svg_for(s, labels=s not in tap)
         if svg is None:
