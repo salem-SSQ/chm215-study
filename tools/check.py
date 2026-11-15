@@ -143,10 +143,17 @@ for kind, arr in data['extra'].items():
             for i, s in enumerate(r.get('steps', [])):
                 if not (isinstance(s.get('answer'), int) and 0 <= s['answer'] < len(s.get('choices', []))): errs.append(f"{w} step {i}: bad answer")
                 fig(s.get('product'), w)
-        if kind == 'scales':
-            for it in r.get('items', []):
-                if 'smiles' in it: smi_ok(it['smiles'], w)
-                if not isinstance(it.get('v'), (int, float)): errs.append(f"{w}: item without numeric v")
+        if kind == 'tables':
+            n = len(r.get('head', []))
+            if not n or not r.get('rows'): errs.append(f"{w}: a table needs head and rows")
+            for row in r.get('rows', []):
+                if len(row) != n: errs.append(f"{w}: row {row} does not match the head")
+        elif kind != 'routes':
+            errs.append(f"unknown extra kind {kind!r}")
+table_ids = {t.get('id') for t in data['extra'].get('tables', [])}
+for q in data['questions']:
+    if 'table' in q and q['table'] not in table_ids:
+        errs.append(f"{q.get('id')}: table {q['table']!r} is not defined by CHM.extra(\"tables\")")
 
 by = {}
 for q in data['questions']:

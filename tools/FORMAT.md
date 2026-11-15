@@ -13,7 +13,7 @@ CHM.notes(5, [                       // the chapter's cheat sheet (short, exam-f
 CHM.add(5, [ /* questions, see below */ ]);
 
 CHM.extra("routes", [ /* optional: synthesis routes, see below */ ]);
-CHM.extra("scales", [ /* optional: numeric scales, see below */ ]);
+CHM.extra("tables", [ /* optional: data tables given with the exam, see below */ ]);
 ```
 
 ## Writing text
@@ -110,13 +110,18 @@ the paper asks to count or identify atoms: "How many stereocentres? Tap each one
 Prefer `atoms` over a plain number answer whenever the count is of atoms the student can see: they learn
 which ones, not just how many. `fig` can still be given for extra context (e.g. the reaction), shown above.
 
-### Extras for the games
+A question that needs the pKa table (it is printed on the exam) gets `table: "pka"`: the question shows a
+button that opens the table. Do not write questions that only test remembering pKa values; the student will
+have the table.
 
-`CHM.extra("routes", [...])`: multi-step conversions played as "Synthesis Run" (exam Q20 style "show how
-the following conversion can be carried out"). Each step is a reagent choice:
+### Extras
+
+`CHM.extra("routes", [...])`: multi-step conversions for the chapter page's "Synthesis practice" (exam Q20
+style "show how the following conversion can be carried out"). Each step is a reagent choice; list the right
+reagent anywhere (the site shuffles the choices):
 
 ```js
-{ id: "r8-01", ch: 8, title: "Cyclopentane to cyclopentanone", from: "U21 Final Q20",
+{ id: "r8-01", ch: 8, title: "Cyclopentane to cyclopentanone", from: "U21 Final Q20", orig: "exam",
   start: "C1CCCC1", target: "O=C1CCCC1",
   steps: [
     { choices: ["Br2, hv", "HBr", "Br2, CCl4", "NaBr"], answer: 0, product: "BrC1CCCC1", why: "Radical bromination of the alkane." },
@@ -124,12 +129,13 @@ the following conversion can be carried out"). Each step is a reagent choice:
   ] }
 ```
 
-`CHM.extra("scales", [...])`: real numbers from the slides, played as "Stack" (put each item in its place on a
-growing line):
+`CHM.extra("tables", [...])`: a data table given with the exam. It is shown in chapter `ch`'s cheat sheet and
+behind the button on every question with `table: <id>`. Column 2 is shown as a number column:
 
 ```js
-{ id: "pka", ch: 3, title: "pKa values", unit: "pKa", low: "stronger acid", high: "weaker acid",
-  items: [ { label: "HI", v: -10 }, { label: "CH3CO2H", v: 4.8 }, ... ] }
+{ id: "pka", ch: 3, title: "pKa table", from: "Ch 3 slides p.3", note: "Lower pKa = stronger acid.",
+  head: ["Acid", "pKa", "Conjugate base"],
+  rows: [ ["HI", "−10", "I^-"], ["CH3CO2H", "4.8", "CH3CO2^-"], ... ] }
 ```
 
 ## Checking

@@ -357,7 +357,7 @@ CHM.add(7, [
     choices: ["1. NaNH2  2. CH3CH2Br  3. NaNH2  4. CH3CH2Br", "1. CH3CH2Br  2. NaNH2  3. CH3CH2Br  4. NaNH2", "1. NaNH2  2. CH3CH2OH  3. NaNH2  4. CH3CH2OH", "1. NaNH2  2. (CH3)3CBr  3. NaNH2  4. CH3CH2Br"],
     answer: 0,
     why: "Each ethyl group needs its own deprotonation then SN2 on CH3CH2Br. Ethanol has a bad leaving group (and just protonates the acetylide); a 3° bromide eliminates." },
-  { id: "c7-057", topic: "Alkyne synthesis", type: "tf", level: 2, from: "Ch 7 slides p.12",
+  { id: "c7-057", topic: "Alkyne synthesis", type: "tf", table: "pka", level: 2, from: "Ch 7 slides p.12",
     q: "NaNH2 can remove the C–H proton of a terminal alkyne because NH3 (pKa about 38) is a much weaker acid than the alkyne (pKa about 25).",
     answer: true,
     why: "An acid–base reaction goes toward the weaker acid. NH2^- is the stronger base, so the acetylide forms completely." },
