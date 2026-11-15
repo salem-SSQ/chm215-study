@@ -44,6 +44,21 @@
   const ROUTES = (BANK.extra.routes || []).filter((r) => r.steps && r.steps.length);
   const routesFor = (n) => ROUTES.filter((r) => r.ch === n && (!S.settings.onlyOrig || isOrig(r)));
   const TABLES = Object.fromEntries((BANK.extra.tables || []).map((t) => [t.id, t]));
+  // Practice by type: important skills pulled from across the chapters (the questions also stay under their chapter).
+  const SKILLS = [
+    { id: 'aromatic', title: 'Aromatic or not?', parts: { 14: ['Aromatic, anti or non', "Hückel's rule"] } },
+    { id: 'common', title: 'Common names', parts: { 2: ['Common names'] } },
+    { id: 'iupac', title: 'IUPAC names', parts: { 4: ['IUPAC names'] } },
+    { id: 'benzene', title: 'Naming benzene compounds', parts: { 14: ['Naming', 'Drawing structures'] } },
+    { id: 'ihd', title: 'IHD', parts: { 1: ['IHD'], 7: ['Hydrogenation & IHD'] } },
+    { id: 'rs', title: 'R/S and stereocentres', parts: { 5: ['Chirality', 'R/S'] } },
+    { id: 'stereo', title: 'Enantiomers, diastereomers & meso', parts: { 5: ['Relationships', 'Meso & counting', 'Optical activity'] } },
+    { id: 'chairs', title: 'Chairs & Newman projections', parts: { 4: ['Newman conformations', 'Cyclohexane chairs', 'Cis-trans isomers'] } },
+    { id: 'acidbase', title: 'Acid–base reactions', parts: { 3: ['Acid–base reactions', 'Base strength'] } },
+    { id: 'subelim', title: 'SN1, SN2 & E2', parts: { 6: ['Nucleophiles & solvents', 'Leaving groups', 'SN2', 'SN1 & carbocations', 'Which mechanism?', 'E2'], 7: ['E2: Zaitsev & Hofmann', 'E2 in rings'] } },
+    { id: 'products', title: 'Reactions: predict the product', parts: { 4: ['Alkane synthesis'], 6: ['SN2 applications'], 7: ['Dehydration & rearrangements', 'Alkyne synthesis', 'Synthesis & reagents'], 8: ['HX & hydration', 'Hydroboration', 'Halogens & halohydrins', 'Carbenes', 'Oxidative cleavage', 'Alkynes', 'Synthesis'], 14: ['Diels-Alder'] } },
+  ];
+  const skillPool = (k) => pool().filter((q) => (k.parts[q.ch] || []).includes(q.topic));
   const mistakeList = () => S.mistakes.map((id) => BY_ID.get(id)).filter((q) => q && (!S.settings.onlyOrig || isOrig(q)));
 
   // ── What you have answered (kept simple: the site is for the last few days before the final) ──
@@ -82,16 +97,51 @@
   // ── Answer checking ────────────────────────────────────────────────────────────────────────
   const norm = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[\s\-‐-―−,()[\]{}'’`.;:_]/g, '');
   const numOf = (s) => { const m = String(s).replace(/,/g, '').match(/[-+]?\d*\.?\d+(?:e[-+]?\d+)?/i); return m ? parseFloat(m[0]) : NaN; };
-  function checkTyped(q, val) {
+  // Small spelling slips count (one wrong letter, two in a long name), but never a different compound: numbers,
+  // one-letter labels (E/Z, R/S, o/m/p, N) must match, and the slip may not create a name part the answer
+  // doesn't have (methyl -> ethyl, ethane -> ethene, propanol -> propanal are all marked wrong).
+  const PARTS = /hydroxy|methoxy|nitrile|aldehyde|ketone|glycol|benzyl|phenyl|amine|amide|ortho|trans|chloro|bromo|iodo|fluoro|nitro|amino|cyclo|tetra|ylene|vinyl|allyl|meta|para|meth|prop|pent|hept|acid|ether|ester|oate|but|hex|oct|non|dec|eth|iso|sec|tert|neo|cis|tri|ane|ene|yne|one|oic|ate|ide|ol|al|yl|di/g;
+  const CHAIN = /^(meth|eth|prop|but|pent|hex|hept|oct|non|dec)$/;
+  function editDistance(a, b) {
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function closeSpelling(typed, answer) {
+    const t = norm(typed), a = norm(answer);
+    const allow = a.length >= 12 ? 2 : a.length >= 6 ? 1 : 0;
+    if (!allow || Math.abs(t.length - a.length) > allow) return false;
+    const digits = (x) => x.replace(/\D/g, '');
+    if (digits(t) !== digits(a)) return false;
+    const shortWords = (x) => String(x).toLowerCase().split(/[^a-z]+/).filter((w) => w && w.length <= 2).sort().join(' ');
+    if (shortWords(typed) !== shortWords(answer)) return false;
+    const left = a.match(PARTS) || [];
+    for (const part of t.match(PARTS) || []) {
+      let i = left.indexOf(part);
+      // a slip can cut a longer part short ("ethylen" for "ethylene"), but carbon counts must match exactly
+      if (i < 0 && !CHAIN.test(part)) i = left.findIndex((x) => !CHAIN.test(x) && x.includes(part));
+      if (i < 0) return false;
+      left.splice(i, 1);
+    }
+    return editDistance(t, a) <= allow;
+  }
+  /** 2 = right, 1 = right apart from a small spelling slip, 0 = wrong. */
+  function typedMatch(q, val) {
     const v = String(val || '').trim();
-    if (!v) return false;
+    if (!v) return 0;
     if (q.kind === 'number') {
       const x = numOf(v), tol = q.tol || 0;
-      return q.answer.some((a) => Math.abs(numOf(a) - x) <= tol + 1e-9);
+      return q.answer.some((a) => Math.abs(numOf(a) - x) <= tol + 1e-9) ? 2 : 0;
     }
     const n = norm(v);
-    return q.answer.some((a) => norm(a) === n);
+    if (q.answer.some((a) => norm(a) === n)) return 2;
+    return q.answer.some((a) => closeSpelling(v, String(a))) ? 1 : 0;
   }
+  const checkTyped = (q, val) => typedMatch(q, val) > 0;
 
   // ── The question view ──────────────────────────────────────────────────────────────────────
   // renderQuestion(host, q, opts) draws q; when answered it calls opts.onAnswer(ok, given).
@@ -122,6 +172,7 @@
     const T = q.type;
     let mark = () => {};
     let submit = null; // for keyboard Enter
+    let lastGiven;
     let keys = null;
 
     if (T === 'mcq') {
@@ -178,7 +229,7 @@
       const ph = q.kind === 'number' ? 'Type a number' : q.kind === 'name' ? 'Type the name' : 'Type your answer';
       body.innerHTML = `<div class="row mt2" style="flex-wrap:nowrap"><input class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="${q.kind === 'number' ? 'decimal' : 'text'}" placeholder="${ph}"><button class="btn btn-primary" data-act="check">Check</button></div>`;
       const inp = $('input', body);
-      submit = () => { if (done) return; const v = inp.value; if (!v.trim()) { inp.focus(); return; } inp.disabled = true; $('[data-act=check]', body).remove(); finish(checkTyped(q, v), v); };
+      submit = () => { if (done) return; const v = inp.value; if (!v.trim()) { inp.focus(); return; } inp.disabled = true; $('[data-act=check]', body).remove(); lastGiven = v; finish(checkTyped(q, v), v); };
       $('[data-act=check]', body).addEventListener('click', submit);
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !done) { e.preventDefault(); e.stopPropagation(); submit(); } });
       mark = (g, ok) => { inp.value = g == null ? '' : g; inp.disabled = true; inp.classList.add(ok ? 'ok' : 'no'); };
@@ -275,7 +326,9 @@
     }
     function showFeedback(ok) {
       const fb = $('.qfb', host);
-      fb.innerHTML = `<div class="feedback ${ok ? 'ok' : 'no'}"><div class="fbhead"><span class="dot">${icon(ok ? 'check' : 'x')}</span>${ok ? pickPraise() : 'Not quite'}</div>${ok && T !== 'type' && T !== 'order' ? '' : `<div class="fbans">${answerHTML()}</div>`}<div class="fbwhy">${fmt(q.why)}</div></div>`;
+      const given = opts.review !== undefined ? opts.review : lastGiven;
+      const slip = ok && T === 'type' && typedMatch(q, given) === 1;
+      fb.innerHTML = `<div class="feedback ${ok ? 'ok' : 'no'}"><div class="fbhead"><span class="dot">${icon(ok ? 'check' : 'x')}</span>${ok ? pickPraise() : 'Not quite'}</div>${ok && T !== 'type' && T !== 'order' ? '' : `<div class="fbans">${answerHTML()}</div>`}${slip ? '<div class="small">Counted as right; just check the spelling.</div>' : ''}<div class="fbwhy">${fmt(q.why)}</div></div>`;
     }
     if (opts.review !== undefined) {
       done = true;
@@ -392,6 +445,10 @@
         <a class="card pad cat-brand" href="#/exam"><div class="row"><span class="icon-grad sm" style="background-image:linear-gradient(135deg,#8b7bff,#ff63a5)">${icon('graduation-cap')}</span><b class="h3 grow">Mock final</b>${icon('chevron-right', 'faint')}</div><p class="muted small" style="margin:.5rem 0 0">20 questions × 2 points, marked at the end like the real final.${last ? ` Last score: ${last.score}/${last.max}.` : ''}</p></a>
       </div>
       ${mist ? `<a class="li mt2" style="--cat:var(--bad)" href="#/play/mistakes"><span class="icon-tile">${icon('rotate-ccw')}</span><span class="grow"><b>My mistakes</b><span class="muted small" style="display:block">${plural(mist, 'question')} you got wrong. Get them right to clear them.</span></span>${icon('chevron-right', 'faint')}</a>` : ''}
+      <section class="sect"><h2 class="h2">Practice by type</h2><p class="muted small" style="margin:.2rem 0 0">The skills that come up most, pulled from every chapter.</p><div class="grid2 tight mt2">${SKILLS.map((k) => {
+        const p = skillPool(k); if (!p.length) return '';
+        return `<a class="li" href="#/play/skill/${k.id}"><span class="grow"><b>${esc(k.title)}</b><span class="muted xs" style="display:block">${plural(p.length, 'question')} · ${progressLine(p)}</span></span>${icon('play', 'catc')}</a>`;
+      }).join('')}</div></section>
       <section class="sect"><h2 class="h2">Chapters</h2><div class="list mt2">${CH_ORDER.map((n) => {
         const p = chPool(n);
         return `<a class="li ch-${n}" href="#/ch/${n}"><span class="icon-tile chnum">${n}</span><span class="grow"><b>${esc(chTitle(n))}</b><div class="mt1">${bar(p.length ? p.filter(tried).length / p.length : 0)}</div><span class="muted xs">${progressLine(p)}</span></span>${icon('chevron-right', 'faint')}</a>`;
@@ -476,6 +533,11 @@
       const t = topicsOf(n)[+b];
       if (!t) return pChapter(n);
       return runSession({ title: `Ch ${n} · ${t}`, cat: `ch-${n}`, list: pickFor(chPool(n).filter((q) => q.topic === t), 10, 3), leave: `#/ch/${n}`, again: 'Another 10' });
+    }
+    if (kind === 'skill') {
+      const k = SKILLS.find((x) => x.id === a);
+      if (!k) return pHome();
+      return runSession({ title: k.title, list: pickFor(skillPool(k), 10, 3), leave: '#/', again: 'Another 10' });
     }
     if (kind === 'mistakes') return runSession({ title: 'My mistakes', list: shuffle(mistakeList()).slice(0, 15), leave: '#/', again: 'Go again', emptyTitle: 'No mistakes left', emptyText: 'Questions you get wrong are saved here until you get them right.' });
     return runSession({ title: 'Mixed practice', list: interleave(pickFor(pool(), 20, 5)), leave: '#/', again: 'Another 20' });

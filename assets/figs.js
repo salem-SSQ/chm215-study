@@ -83,7 +83,8 @@
   // ── Skeletal structures ──────────────────────────────────────────────────────────────────────
   const BASE = 1.4; // RDKit draws bonds about 18 px long; 1.4x reads better on screen
   function molSVG(smi, scale = 1) {
-    const svg = (window.MOLS || {})[smi];
+    const M = window.MOLS || {};
+    const svg = M[smi] || M[String(smi).replace(/ condensed$/, '')];
     if (!svg) return `<span class="mol-missing" title="${esc(smi)}">${esc(smi)}</span>`;
     const w = +(svg.match(/width='([\d.]+)px'/) || [])[1] || 100;
     const h = +(svg.match(/height='([\d.]+)px'/) || [])[1] || 100;
@@ -185,8 +186,10 @@
     if (typeof f === 'string') return f === '?' ? '<span class="fig-q">?</span>' : `<span class="fig-mol">${molSVG(f, scale)}</span>`;
     if (Array.isArray(f)) return f.map((x) => figHTML(x, scale)).join('<span class="fig-plus">+</span>');
     if (f.smiles !== undefined) {
-      if (Array.isArray(f.smiles)) return `<span class="fig-row">${f.smiles.map((s) => `<span class="fig-mol">${molSVG(s, scale)}</span>`).join('')}</span>`;
-      return `<span class="fig-mol">${molSVG(f.smiles, scale)}</span>`;
+      // condensed: groups written as text, the way the paper draws this structure (tools/render.py)
+      const k = (s) => (f.condensed ? `${s} condensed` : s);
+      if (Array.isArray(f.smiles)) return `<span class="fig-row">${f.smiles.map((s) => `<span class="fig-mol">${molSVG(k(s), scale)}</span>`).join('')}</span>`;
+      return `<span class="fig-mol">${molSVG(k(f.smiles), scale)}</span>`;
     }
     if (f.newman) return `<span class="fig-mol">${newmanSVG(f.newman, scale)}</span>`;
     if (f.fischer) return `<span class="fig-mol">${fischerSVG(f.fischer, scale)}</span>`;
