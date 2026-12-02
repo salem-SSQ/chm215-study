@@ -277,7 +277,10 @@ def svg_for(smi, labels=True, condensed=False):
     if condensed:
         label_methyls(m)
     m = rdAbbreviations.CondenseMolAbbreviations(m, ABBREV, maxCoverage=0.45)
-    rdDepictor.Compute2DCoords(m)
+    if not m.GetNumConformers():
+        # A SMILES can fix the layout with CXSMILES coordinates, "C=C(C)[N+](=O)[O-] |(x,y,;...)|", so two
+        # resonance forms keep every atom in the same place (otherwise RDKit may draw both the same way).
+        rdDepictor.Compute2DCoords(m)
     d = rdMolDraw2D.MolDraw2DSVG(-1, -1)
     o = d.drawOptions()
     o.useBWAtomPalette()

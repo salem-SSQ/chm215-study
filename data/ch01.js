@@ -443,7 +443,10 @@ CHM.add(1, [
     answer: [0, 1],
     why: "Push the C=N π pair onto N (N becomes neutral) and the + moves to that ring CH; push the next exocyclic C=CH2 into the ring as well and the + lands on the CH2. Both keep every atom in place and the +1 charge. The third structure has an extra H and no charge; the fourth moves an H. The ion as drawn (every atom an octet, + on N) is still the major contributor, and the + must be shown in your answer." },
   { id: "c1-119", topic: "Resonance", type: "mcq", level: 2, orig: "exam", from: "F20 Exam 1 Q12",
-    q: "Draw the most stable resonance structure for the following compound (other than the one shown).", fig: { smiles: "C=C(C)[N+](=O)[O-]" },
-    choices: [{ smiles: "C=C(C)[N+]([O-])=O" }, { smiles: "[CH2+]C(C)=[N+]([O-])[O-]" }, "No other resonance structure can be drawn"], answer: 0,
-    why: "Push a lone pair of O^- in to make N=O and push the other N=O π pair onto its O: the N=O and N–O^- swap. The two structures are equivalent and contribute equally. Pushing the C=C toward N gives a 6-electron C^+ and an extra pair of charges: valid but far less stable." }
+    // The SMILES carry fixed coordinates (laid out as on the paper) so the answer does not look identical to the
+    // structure shown: in the answer the left O is now =O and the right O carries the negative charge. The layout
+    // is 1.7x the usual bond length so the N=O bond on the right has room between the N+ and O labels.
+    q: "Draw the most stable resonance structure for the following compound (other than the one shown).", fig: { smiles: "C=C(C)[N+](=O)[O-] |(1.48,-2.55,;0,-1.7,;-1.48,-2.55,;0,0,;1.48,0.85,;-1.48,0.85,)|" },
+    choices: [{ smiles: "C=C(C)[N+]([O-])=O |(1.48,-2.55,;0,-1.7,;-1.48,-2.55,;0,0,;1.48,0.85,;-1.48,0.85,)|" }, { smiles: "[CH2+]C(C)=[N+]([O-])[O-] |(1.48,-2.55,;0,-1.7,;-1.48,-2.55,;0,0,;1.48,0.85,;-1.48,0.85,)|" }, "No other resonance structure can be drawn"], answer: 0,
+    why: "Push a lone pair of the left O^- in to make a new N=O, and push the π pair of the old N=O onto the right O: now the left O is =O and the right O is O^-. The two structures are equivalent and contribute equally (the real nitro group is a hybrid with two identical N–O bonds). Pushing the C=C toward N gives a 6-electron C^+ and an extra pair of charges: valid but far less stable." }
 ]);

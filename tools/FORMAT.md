@@ -49,6 +49,10 @@ A question's `fig` can also be:
 - Show the stereochemistry the question needs (`@`, `@@`, `/`, `\`). Leave it out when the question is not
   about stereo.
 - Charged species: `[CH2+]`, `[CH-]1C=CC=C1`, `[NH4+]`, `C[O-]`.
+- To fix the layout (e.g. resonance forms that must keep every atom in place, so the answer visibly differs
+  from the structure shown), add CXSMILES coordinates, one `x,y,` per atom in SMILES order:
+  `"C=C(C)[N+](=O)[O-] |(1.48,-2.55,;0,-1.7,;...)|"` (c1-119). Use bond lengths of about 1.7 around charged
+  N/O groups; at 1.0 the bond between two labels can vanish.
 - Check every structure with `tools/chem.py` (formula, IHD, stereocentres with R/S, E/Z). It is the source of
   truth for R/S and E/Z labels: never guess them.
 
