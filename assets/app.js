@@ -24,11 +24,11 @@
 
   // ── Saved state ────────────────────────────────────────────────────────────────────────────
   const KEY = 'chm215-final-v1';
-  const fresh = () => ({ v: 1, items: {}, mistakes: [], exams: [], settings: { theme: 'dark', onlyOrig: false } });
+  const fresh = () => ({ v: 1, items: {}, mistakes: [], exams: [], settings: { theme: 'dark', onlyOrig: false, round: 'short' } });
   let S = (() => {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && s.v === 1) { const st = s.settings || {}; return { v: 1, items: s.items || {}, mistakes: s.mistakes || [], exams: s.exams || [], settings: { theme: st.theme === 'light' ? 'light' : 'dark', onlyOrig: !!st.onlyOrig } }; }
+      if (s && s.v === 1) { const st = s.settings || {}; return { v: 1, items: s.items || {}, mistakes: s.mistakes || [], exams: s.exams || [], settings: { theme: st.theme === 'light' ? 'light' : 'dark', onlyOrig: !!st.onlyOrig, round: st.round === 'all' ? 'all' : 'short' } }; }
     } catch (e) { /* private mode */ }
     return fresh();
   })();
@@ -403,6 +403,12 @@
     const old = rest.filter(tried).sort((a, b) => (S.items[a.id].t || 0) - (S.items[b.id].t || 0));
     return shuffle([...wrong, ...[...fresh, ...old].slice(0, n - wrong.length)]);
   }
+  // "Questions per round" setting: 10 at a time (20 for mixed practice), or every question in the list at once.
+  const allMode = () => S.settings.round === 'all';
+  const take = (list, n, nWrong) => (allMode() ? shuffle(list) : pickFor(list, n, nWrong));
+  const againLabel = (n) => (allMode() ? 'Go again' : `Another ${n}`);
+  const roundPicker = () => `<div class="segbig" role="group" aria-label="Questions per round"><button data-round="short" class="${allMode() ? '' : 'on'}" aria-pressed="${!allMode()}">10 at a time</button><button data-round="all" class="${allMode() ? 'on' : ''}" aria-pressed="${allMode()}">All questions</button></div>`;
+  const bindRound = (redraw) => $$('[data-round]').forEach((b) => b.addEventListener('click', () => { S.settings.round = b.dataset.round; save(); redraw(); }));
   const interleave = (list) => { const out = []; const rest = list.slice(); while (rest.length) { const i = rest.findIndex((q) => !out.length || q.ch !== out[out.length - 1].ch); out.push(rest.splice(i < 0 ? 0 : i, 1)[0]); } return out; };
   // Mock final: 20 questions, 2 points each, spread like the past finals.
   const EXAM_SPLIT = { 1: 2, 2: 1, 3: 1, 4: 3, 5: 3, 6: 3, 7: 2, 8: 3, 14: 2 };
@@ -441,9 +447,10 @@
       <p class="muted" style="margin:.4rem 0 0">Questions from the slides and past papers for Ch 1–8 and 14. Open a chapter, or mix them all.</p>
       ${onlyOrigBanner()}
       <div class="grid2 mt3">
-        <a class="card pad cat-brand" href="#/play/mix"><div class="row"><span class="icon-grad sm" style="background-image:linear-gradient(135deg,#8b7bff,#5b8cff)">${icon('shuffle')}</span><b class="h3 grow">Mixed practice</b>${icon('chevron-right', 'faint')}</div><p class="muted small" style="margin:.5rem 0 0">20 questions from all chapters. Ones you haven't tried come first.</p></a>
+        <a class="card pad cat-brand" href="#/play/mix"><div class="row"><span class="icon-grad sm" style="background-image:linear-gradient(135deg,#8b7bff,#5b8cff)">${icon('shuffle')}</span><b class="h3 grow">Mixed practice</b>${icon('chevron-right', 'faint')}</div><p class="muted small" style="margin:.5rem 0 0">${allMode() ? `All ${pool().length} questions from every chapter, mixed.` : "20 questions from all chapters. Ones you haven't tried come first."}</p></a>
         <a class="card pad cat-brand" href="#/exam"><div class="row"><span class="icon-grad sm" style="background-image:linear-gradient(135deg,#8b7bff,#ff63a5)">${icon('graduation-cap')}</span><b class="h3 grow">Mock final</b>${icon('chevron-right', 'faint')}</div><p class="muted small" style="margin:.5rem 0 0">20 questions × 2 points, marked at the end like the real final.${last ? ` Last score: ${last.score}/${last.max}.` : ''}</p></a>
       </div>
+      <div class="row mt2" style="gap:.6rem;flex-wrap:wrap"><span class="muted small">Questions per round</span>${roundPicker()}</div>
       ${mist ? `<a class="li mt2" style="--cat:var(--bad)" href="#/play/mistakes"><span class="icon-tile">${icon('rotate-ccw')}</span><span class="grow"><b>My mistakes</b><span class="muted small" style="display:block">${plural(mist, 'question')} you got wrong. Get them right to clear them.</span></span>${icon('chevron-right', 'faint')}</a>` : ''}
       <section class="sect"><h2 class="h2">Practice by type</h2><p class="muted small" style="margin:.2rem 0 0">The skills that come up most, pulled from every chapter.</p><div class="grid2 tight mt2">${SKILLS.map((k) => {
         const p = skillPool(k); if (!p.length) return '';
@@ -453,6 +460,7 @@
         const p = chPool(n);
         return `<a class="li ch-${n}" href="#/ch/${n}"><span class="icon-tile chnum">${n}</span><span class="grow"><b>${esc(chTitle(n))}</b><div class="mt1">${bar(p.length ? p.filter(tried).length / p.length : 0)}</div><span class="muted xs">${progressLine(p)}</span></span>${icon('chevron-right', 'faint')}</a>`;
       }).join('')}</div></section>`);
+    bindRound(pHome);
   }
 
   // ── Chapter ────────────────────────────────────────────────────────────────────────────────
@@ -464,7 +472,7 @@
       ${backLink('#/', 'All chapters')}
       <div class="pagehead mt1"><span class="icon-solid chnum">${n}</span><div><p class="eyebrow catc">Chapter ${n}</p><h1 class="h1">${esc(chTitle(n))}</h1><p>${plural(p.length, 'question')} · ${progressLine(p)}</p></div></div>
       ${onlyOrigBanner()}
-      <div class="row mt3"><a class="btn btn-cat btn-lg" href="#/play/ch/${n}">${icon('play')} Practise this chapter</a></div>
+      <div class="row mt3" style="gap:.8rem;flex-wrap:wrap"><a class="btn btn-cat btn-lg" href="#/play/ch/${n}">${icon('play')} Practise this chapter</a>${roundPicker()}</div>
       <section class="sect"><h2 class="h2">Topics</h2><p class="muted small" style="margin:.2rem 0 0">Tap a topic to practise just that.</p><div class="list mt2">${topicsOf(n).map((t, i) => {
         const tp = p.filter((q) => q.topic === t); if (!tp.length) return '';
         return `<a class="li" href="#/play/topic/${n}/${i}"><span class="grow"><b>${esc(t)}</b><span class="muted xs" style="display:block">${progressLine(tp)}</span><div class="mt1">${bar(tp.filter(tried).length / tp.length)}</div></span>${icon('play', 'catc')}</a>`;
@@ -472,6 +480,7 @@
       ${routes.length ? `<section class="sect"><h2 class="h2">Synthesis practice</h2><p class="muted small" style="margin:.2rem 0 0">Pick the reagent for each step, like the “show how this conversion can be carried out” questions.</p><div class="list mt2">${routes.map((r) => `<a class="li" href="#/route/${esc(r.id)}"><span class="grow"><b>${fmt(r.title || 'Route')}</b><span class="muted xs" style="display:block">${plural(r.steps.length, 'step')}${r.from ? ` · ${esc(r.from)}` : ''}</span></span>${icon('chevron-right', 'faint')}</a>`).join('')}</div></section>` : ''}
       ${notes.length || tables.length ? `<section class="sect"><h2 class="h2">Cheat sheet</h2><div class="card pad notes">${notes.map((s) => `<h3>${fmt(s.h)}</h3><ul>${(s.li || []).map((l) => `<li>${fmt(l)}</li>`).join('')}</ul>`).join('')}${tables.map((t) => `<h3>${esc(t.title)} (given in the exam)</h3>${tableHTML(t)}`).join('')}</div></section>` : ''}
     </div>`);
+    bindRound(() => pChapter(n));
   }
 
   // ── Practice session ───────────────────────────────────────────────────────────────────────
@@ -528,19 +537,19 @@
   function pPlay(parts) {
     const [kind, a, b] = parts;
     const n = +a;
-    if (kind === 'ch' && CH_INFO[n]) return runSession({ title: `Ch ${n} · ${chTitle(n)}`, cat: `ch-${n}`, list: pickFor(chPool(n), 10, 3), leave: `#/ch/${n}`, again: 'Another 10' });
+    if (kind === 'ch' && CH_INFO[n]) return runSession({ title: `Ch ${n} · ${chTitle(n)}`, cat: `ch-${n}`, list: take(chPool(n), 10, 3), leave: `#/ch/${n}`, again: againLabel(10) });
     if (kind === 'topic' && CH_INFO[n]) {
       const t = topicsOf(n)[+b];
       if (!t) return pChapter(n);
-      return runSession({ title: `Ch ${n} · ${t}`, cat: `ch-${n}`, list: pickFor(chPool(n).filter((q) => q.topic === t), 10, 3), leave: `#/ch/${n}`, again: 'Another 10' });
+      return runSession({ title: `Ch ${n} · ${t}`, cat: `ch-${n}`, list: take(chPool(n).filter((q) => q.topic === t), 10, 3), leave: `#/ch/${n}`, again: againLabel(10) });
     }
     if (kind === 'skill') {
       const k = SKILLS.find((x) => x.id === a);
       if (!k) return pHome();
-      return runSession({ title: k.title, list: pickFor(skillPool(k), 10, 3), leave: '#/', again: 'Another 10' });
+      return runSession({ title: k.title, list: take(skillPool(k), 10, 3), leave: '#/', again: againLabel(10) });
     }
-    if (kind === 'mistakes') return runSession({ title: 'My mistakes', list: shuffle(mistakeList()).slice(0, 15), leave: '#/', again: 'Go again', emptyTitle: 'No mistakes left', emptyText: 'Questions you get wrong are saved here until you get them right.' });
-    return runSession({ title: 'Mixed practice', list: interleave(pickFor(pool(), 20, 5)), leave: '#/', again: 'Another 20' });
+    if (kind === 'mistakes') return runSession({ title: 'My mistakes', list: shuffle(mistakeList()).slice(0, allMode() ? undefined : 15), leave: '#/', again: 'Go again', emptyTitle: 'No mistakes left', emptyText: 'Questions you get wrong are saved here until you get them right.' });
+    return runSession({ title: 'Mixed practice', list: interleave(take(pool(), 20, 5)), leave: '#/', again: againLabel(20) });
   }
 
   // ── Synthesis route: one reagent per step ──────────────────────────────────────────────────
@@ -650,11 +659,13 @@
     shell(`${backLink('#/', 'Home')}<h1 class="h1 mt1">Settings</h1>
       <div class="card pad mt3">
         <div class="setrow"><div class="grow"><b>Only slides &amp; past papers</b><p>Hide the questions written in the exam style and keep only ones taken straight from the slides (${nSlide}) or from past finals, midterms and quizzes (${nExam}). ${nOrig} of ${ALL.length} questions.</p></div><button class="toggle ${S.settings.onlyOrig ? 'on' : ''}" id="tOrig" role="switch" aria-checked="${S.settings.onlyOrig}" aria-label="Only slides and past papers"></button></div>
+        <div class="setrow"><div class="grow"><b>Questions per round</b><p>10 at a time, or every question in the chapter, topic or type in one go. The mock final stays at 20.</p></div>${roundPicker()}</div>
         <div class="setrow"><div class="grow"><b>Theme</b></div><div class="segbig"><button data-th="dark" class="${S.settings.theme === 'dark' ? 'on' : ''}">${icon('moon')} Dark</button><button data-th="light" class="${S.settings.theme === 'light' ? 'on' : ''}">${icon('sun')} Light</button></div></div>
         <div class="setrow"><div class="grow"><b>Start over</b><p>Clears what you have answered, your mistakes and your mock-final scores in this browser.</p></div><button class="btn btn-bad btn-sm" id="reset">Reset</button></div>
       </div>
       <section class="sect"><h2 class="h2">Where the questions come from</h2><div class="card pad mt2 notes"><p class="muted" style="margin-top:0">Every question has a tag: <span class="chip goldc">${icon('file-text')} past paper</span> taken from a past exam or quiz, <span class="chip goodc">${icon('book-open')} slides</span> taken from the chapter slides, or <span class="chip muted">${icon('sparkles')} Like …</span> written in the style of that past-paper question. A topic is only included if a past paper asks about it.</p></div></section>`);
     $('#tOrig').addEventListener('click', () => { S.settings.onlyOrig = !S.settings.onlyOrig; save(); pSettings(); });
+    bindRound(pSettings);
     $$('[data-th]').forEach((b) => b.addEventListener('click', () => { S.settings.theme = b.dataset.th; save(); applyTheme(); pSettings(); }));
     $('#reset').addEventListener('click', () => { if (confirm('Clear everything you have answered in this browser? This cannot be undone.')) { const keep = S.settings; S = fresh(); S.settings = keep; save(); pSettings(); } });
   }

@@ -258,6 +258,35 @@ def parse(smi):
     ps.removeHs = False
     return Chem.MolFromSmiles(smi, ps)
 
+def _charge(a):
+    q = a.GetFormalCharge()
+    if not q:
+        return ''
+    return f"<sup>{'' if abs(q) == 1 else abs(q)}{'+' if q > 0 else '-'}</sup>"
+
+def forward_labels(m):
+    """Every label reads the same way on the left of a bond as on the right: OCH3 not H3CO, OH not HO, NH2 not H2N,
+    NO2 not O2N, CO2H not HO2C (the student finds the mirrored forms confusing). Labels we set ourselves get their
+    left-hand form replaced; heteroatoms that carry H or a charge, and charged carbons, get an explicit label so
+    RDKit does not mirror them either."""
+    # RDKit leaves a trailing subscript out of the left-hand label's box, so the bond would run over the "3" of
+    # CH3; a normal space after it keeps the bond clear.
+    west = lambda lab: lab + ' ' if lab.endswith('</sub>') else lab
+    for a in m.GetAtoms():
+        if a.HasProp('_displayLabel'):
+            a.SetProp('_displayLabelW', west(a.GetProp('_displayLabel')))
+            continue
+        h, sym = a.GetTotalNumHs(), a.GetSymbol()
+        if a.GetAtomicNum() in (0, 1) or a.GetIsotope() or a.GetNumRadicalElectrons():
+            continue
+        if sym == 'C' and not a.GetFormalCharge():
+            continue
+        if not h and not a.GetFormalCharge():
+            continue
+        lab = sym + ('' if not h else 'H' if h == 1 else f'H<sub>{h}</sub>') + _charge(a)
+        a.SetProp('_displayLabel', lab)
+        a.SetProp('_displayLabelW', west(lab))
+
 def svg_for(smi, labels=True, condensed=False):
     """Returns (svg, coords): coords = {"a": [[x, y] or None per SMILES atom], "b": [[i, j] per SMILES bond]}.
     labels=False keeps every atom drawn (tap-the-atoms questions need them all).
@@ -277,6 +306,7 @@ def svg_for(smi, labels=True, condensed=False):
     if condensed:
         label_methyls(m)
     m = rdAbbreviations.CondenseMolAbbreviations(m, ABBREV, maxCoverage=0.45)
+    forward_labels(m)
     if not m.GetNumConformers():
         # A SMILES can fix the layout with CXSMILES coordinates, "C=C(C)[N+](=O)[O-] |(x,y,;...)|", so two
         # resonance forms keep every atom in the same place (otherwise RDKit may draw both the same way).
