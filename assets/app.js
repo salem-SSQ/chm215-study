@@ -47,7 +47,7 @@
   // Practice by type: important skills pulled from across the chapters (the questions also stay under their chapter).
   const SKILLS = [
     { id: 'aromatic', title: 'Aromatic or not?', parts: { 14: ['Aromatic, anti or non', "Hückel's rule"] } },
-    { id: 'common', title: 'Common names', parts: { 2: ['Common names'] } },
+    { id: 'common', title: 'Common names', parts: { 2: ['Common names'], 14: ['Common names'] } },
     { id: 'iupac', title: 'IUPAC names', parts: { 4: ['IUPAC names'] } },
     { id: 'benzene', title: 'Naming benzene compounds', parts: { 14: ['Naming', 'Drawing structures'] } },
     { id: 'ihd', title: 'IHD', parts: { 1: ['IHD'], 7: ['Hydrogenation & IHD'] } },
